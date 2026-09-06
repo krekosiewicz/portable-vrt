@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- End-to-end test (`npm run test:e2e`, needs Docker): packs the tarball, installs it into `fixtures/static` like a consumer, runs `update`, `verify` twice (baseline byte-identical, tree clean, no runtime files left), then edits the page and expects `verify` to fail with a diff image. Runs in CI on every push and pull request and before every release; it reproduces the 0.1.1/0.1.2 "No tests found" bug when that fix is reverted.
+- `fixtures/static` serves itself with a zero-dependency `server.mjs` instead of `npx serve`.
+
 ## 0.1.3 - 2026-09-06
 
 - `verify` and `update` no longer fail with "No tests found": the generated runtime spec lived inside Playwright's `outputDir`, which Playwright clears before loading tests. It now lives next to the results directory (`.portable-vrt-runtime`, removed after the run — gitignore it).

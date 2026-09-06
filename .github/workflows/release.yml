@@ -15,6 +15,7 @@ jobs:
         with: { node-version: 24.20.0, registry-url: https://registry.npmjs.org }
       - run: npm ci
       - run: npm run test:all
+      - run: npm run test:e2e
       - name: Verify release tag matches package version
         run: |
           version="$(node -p "require('./package.json').version")"
