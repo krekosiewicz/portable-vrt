@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- On Linux the container runs as the host user (`--user <uid>:<gid>`, `HOME=/tmp`). Before, it ran as root, so every baseline and folder it wrote into the project was owned by root and could not be edited or deleted without sudo; Docker Desktop on macOS maps ownership back and hid it. The e2e test now checks the baseline's owner.
+- CI runs again: `E2E_WORKSPACE` moved from job-level `env` (where the `runner` context is not allowed, so GitHub rejected the workflow) to the e2e step.
+
 ## 0.1.4 - 2026-12-11
 
 - `verify`/`update` work under pnpm. The container now mounts every runtime dependency of the package plus the `node_modules` folders holding the links Node follows to them; before, only the package and `@playwright/test` were mounted, so in pnpm's store layout Playwright failed with `Cannot find module 'playwright/lib/program'`. npm's flat layout hid it.

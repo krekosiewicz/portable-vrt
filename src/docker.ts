@@ -43,6 +43,11 @@ export const dependencyMounts = (packageDir: string): string[] => {
   return [...mounts];
 };
 
+// On Linux the container's root user would own every baseline it writes into the
+// bind-mounted project; Docker Desktop on macOS maps ownership back to the host user.
+export const containerUserArgs = (platform: NodeJS.Platform, uid: number | undefined, gid: number | undefined): string[] =>
+  platform === 'linux' && uid !== undefined && gid !== undefined ? ['--user', `${uid}:${gid}`, '--env', 'HOME=/tmp'] : [];
+
 const run = (command: string, args: string[], options: { cwd?: string; stdio?: 'inherit' | 'pipe' } = {}): Promise<{ code: number; output: string }> => new Promise((done, reject) => {
   const child = spawn(command, args, { cwd: options.cwd, stdio: options.stdio === 'inherit' ? 'inherit' : ['ignore', 'pipe', 'pipe'] });
   let output = '';
@@ -73,7 +78,7 @@ export const runDocker = async (config: ResolvedConfig, update: boolean, grep?: 
   const runtime = await runtimeFiles(config, grep);
   const mounts = new Set([config.rootDir, ...dependencyMounts(packageRoot)]);
   const name = `portable-vrt-${process.pid}-${Date.now()}`;
-  const args = ['run', '--rm', '--name', name, '--platform', 'linux/amd64', '--add-host', 'host.docker.internal:host-gateway', '--ipc=host'];
+  const args = ['run', '--rm', '--name', name, '--platform', 'linux/amd64', '--add-host', 'host.docker.internal:host-gateway', '--ipc=host', ...containerUserArgs(process.platform, process.getuid?.(), process.getgid?.())];
   mounts.forEach((mount) => args.push('--volume', `${mount}:${mount}`));
   args.push('--workdir', config.rootDir, imageName(), 'node', resolve(playwrightRoot, 'cli.js'), 'test', runtime.spec, '--config', runtime.pwConfig);
   if (update) args.push('--update-snapshots');

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -44,6 +44,7 @@ test('packed tarball: update, verify twice, then catch a regression', async () =
 
     await expectRun('update', ['update'], 0);
     const original = await sha256(baseline);
+    if (process.getuid) assert.equal((await stat(baseline)).uid, process.getuid(), 'the baseline is not owned by the user who ran update');
     await git('init', '-q'); await git('add', '-A'); await git('commit', '-q', '-m', 'baseline');
 
     for (const attempt of [1, 2]) {
