@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `verify`/`update` work under pnpm. The container now mounts every runtime dependency of the package plus the `node_modules` folders holding the links Node follows to them; before, only the package and `@playwright/test` were mounted, so in pnpm's store layout Playwright failed with `Cannot find module 'playwright/lib/program'`. npm's flat layout hid it.
 - The app-port check now *connects* instead of binding. On macOS a bind to `127.0.0.1` succeeds beside a listener on the IPv6 wildcard, so a stray server on `server.port` went unseen and was silently rendered instead of the configured one. Anything answering on `127.0.0.1` or `::1` now fails fast with the "port occupied" error.
 - `engines.node` is `>=22`, the oldest maintained LTS; nothing in the package needs 24 (the config loader transpiles with the `typescript` package, not Node type stripping). `doctor` and the README say 22+. CI runs on 22 and 24.
 - README install line no longer pins a version that goes stale after every release; `--save-exact` pins it in the consumer.
