@@ -10,7 +10,7 @@ fast previews and numeric probes. Only the container may write baselines.
 
 ## Ten-minute integration
 
-Requirements: Node.js 24+, npm, Docker on macOS or Linux, Git LFS, and a dev
+Requirements: Node.js 22+, npm, Docker on macOS or Linux, Git LFS, and a dev
 server that can bind to `0.0.0.0`.
 
 ```sh
