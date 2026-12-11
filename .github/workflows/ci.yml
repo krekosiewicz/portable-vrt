@@ -12,8 +12,6 @@ jobs:
     strategy:
       matrix:
         node: [22, 24]
-    env:
-      E2E_WORKSPACE: ${{ runner.temp }}/portable-vrt-e2e
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -21,6 +19,8 @@ jobs:
       - run: npm ci
       - run: npm run test:all
       - run: npm run test:e2e
+        env:
+          E2E_WORKSPACE: ${{ runner.temp }}/portable-vrt-e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
