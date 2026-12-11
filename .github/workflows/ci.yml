@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        node: [22, 24]
+    env:
+      E2E_WORKSPACE: ${{ runner.temp }}/portable-vrt-e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '${{ matrix.node }}', cache: npm }
+      - run: npm ci
+      - run: npm run test:all
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-artifacts-node${{ matrix.node }}
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/portable-vrt-e2e/project/vrt/test-results
+            ${{ runner.temp }}/portable-vrt-e2e/project/vrt/playwright-report
