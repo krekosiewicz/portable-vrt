@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import test from 'node:test';
-import { dependencyMounts } from '../src/docker.js';
+import { containerUserArgs, dependencyMounts } from '../src/docker.js';
 
 const writePackage = async (dir: string, manifest: object): Promise<void> => {
   await mkdir(dir, { recursive: true });
@@ -41,4 +41,10 @@ test('mounts every runtime dependency of the package itself', () => {
   for (const name of ['@playwright/test', 'playwright', 'playwright-core', 'typescript']) {
     assert(mounted(join(process.cwd(), 'node_modules', name), mounts), `${name} is not mounted`);
   }
+});
+
+test('runs the container as the host user on Linux only', () => {
+  assert.deepEqual(containerUserArgs('linux', 1001, 121), ['--user', '1001:121', '--env', 'HOME=/tmp']);
+  assert.deepEqual(containerUserArgs('darwin', 501, 20), []);
+  assert.deepEqual(containerUserArgs('win32', undefined, undefined), []);
 });
