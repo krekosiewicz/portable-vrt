@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { installCleanup, startApp, stopProcess } from './processes.js';
@@ -10,6 +11,37 @@ const require = createRequire(import.meta.url);
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const playwrightRoot = resolve(dirname(require.resolve('@playwright/test/package.json')));
 const playwrightVersion = (require('@playwright/test/package.json') as { version: string }).version;
+
+const findPackage = (name: string, fromDir: string): { linkDir: string; packageDir: string } | undefined => {
+  for (let dir = fromDir; ; dir = dirname(dir)) {
+    const linkDir = join(dir, 'node_modules');
+    if (existsSync(join(linkDir, name, 'package.json'))) return { linkDir, packageDir: realpathSync(join(linkDir, name)) };
+    if (dirname(dir) === dir) return undefined;
+  }
+};
+
+// Paths the container needs to load a package and its runtime dependencies: each
+// package's real folder plus the node_modules folder holding the link Node follows
+// to reach it. pnpm keeps every package in its own store folder and links its
+// dependencies next to it, so mounting the package folders alone breaks resolution.
+export const dependencyMounts = (packageDir: string): string[] => {
+  const mounts = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (dir: string): void => {
+    if (visited.has(dir)) return;
+    visited.add(dir);
+    mounts.add(dir);
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> };
+    for (const name of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies })) {
+      const found = findPackage(name, dir);
+      if (!found) continue;
+      mounts.add(found.linkDir);
+      visit(found.packageDir);
+    }
+  };
+  visit(realpathSync(packageDir));
+  return [...mounts];
+};
 
 const run = (command: string, args: string[], options: { cwd?: string; stdio?: 'inherit' | 'pipe' } = {}): Promise<{ code: number; output: string }> => new Promise((done, reject) => {
   const child = spawn(command, args, { cwd: options.cwd, stdio: options.stdio === 'inherit' ? 'inherit' : ['ignore', 'pipe', 'pipe'] });
@@ -39,7 +71,7 @@ export const runDocker = async (config: ResolvedConfig, update: boolean, grep?: 
   if (!(await dockerAvailable())) throw new Error('Docker is unavailable; start Docker Desktop (macOS) or the Docker daemon (Linux), then retry');
   const app = await startApp(config);
   const runtime = await runtimeFiles(config, grep);
-  const mounts = new Set([config.rootDir, packageRoot, playwrightRoot]);
+  const mounts = new Set([config.rootDir, ...dependencyMounts(packageRoot)]);
   const name = `portable-vrt-${process.pid}-${Date.now()}`;
   const args = ['run', '--rm', '--name', name, '--platform', 'linux/amd64', '--add-host', 'host.docker.internal:host-gateway', '--ipc=host'];
   mounts.forEach((mount) => args.push('--volume', `${mount}:${mount}`));
