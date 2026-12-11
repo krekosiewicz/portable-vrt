@@ -1,18 +1,19 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createConnection, createServer } from 'node:net';
+import { createConnection } from 'node:net';
 import type { ResolvedConfig } from './types.js';
 
-export const isPortFree = (port: number, host = '127.0.0.1'): Promise<boolean> => new Promise((resolve) => {
-  const server = createServer().once('error', () => resolve(false)).once('listening', () => server.close(() => resolve(true))).listen(port, host);
+const answers = (port: number, host: string): Promise<boolean> => new Promise((resolve) => {
+  const socket = createConnection({ port, host }).once('connect', () => { socket.destroy(); resolve(true); }).once('error', () => resolve(false));
 });
+
+// Connect instead of bind: binding 127.0.0.1 succeeds beside an IPv6-wildcard
+// listener on macOS, so a stray server on the same port would go unseen.
+export const isPortFree = async (port: number): Promise<boolean> => !(await answers(port, '127.0.0.1')) && !(await answers(port, '::1'));
 
 export const waitForPort = async (port: number, timeout: number, host = '127.0.0.1'): Promise<void> => {
   const started = Date.now();
   while (Date.now() - started < timeout) {
-    const ready = await new Promise<boolean>((resolve) => {
-      const socket = createConnection({ port, host }).once('connect', () => { socket.destroy(); resolve(true); }).once('error', () => resolve(false));
-    });
-    if (ready) return;
+    if (await answers(port, host)) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`server did not become ready on ${host}:${port} within ${timeout}ms`);
