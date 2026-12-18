@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import * as nodeModule from 'node:module';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
 import type { PortableVrtConfig, ResolvedConfig } from './types.js';
 
 export const defineConfig = (config: PortableVrtConfig): PortableVrtConfig => config;
@@ -61,19 +61,45 @@ export const findConfig = (cwd = process.cwd()): string => {
   return found;
 };
 
+type Transpile = (source: string, path: string) => string;
+
+const isMissingModule = (error: unknown): boolean => (error as { code?: string }).code === 'ERR_MODULE_NOT_FOUND';
+
+// `typescript` is an optional peer: a TypeScript project already has it, so the package
+// reuses that copy instead of installing its own. Without it, Node's built-in type
+// stripping (22.13+) handles configs that use only erasable syntax. A namespace import,
+// because Node before 22.13 has no such export and a named import would fail to link.
+export const loadTranspiler = async (importTypeScript = () => import('typescript')): Promise<Transpile> => {
+  try {
+    const { default: ts } = await importTypeScript();
+    return (source, path) => {
+      const output = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+        fileName: path,
+        reportDiagnostics: true,
+      });
+      const errors = output.diagnostics?.filter((item) => item.category === ts.DiagnosticCategory.Error) ?? [];
+      if (errors.length) throw new Error(`could not compile ${path}: ${errors.map((item) => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('; ')}`);
+      return output.outputText;
+    };
+  } catch (error) {
+    if (!isMissingModule(error)) throw error;
+  }
+  const { stripTypeScriptTypes } = nodeModule;
+  if (typeof stripTypeScriptTypes !== 'function') throw new Error('a TypeScript config needs the typescript package or Node.js 22.13+; install typescript or rename the config to portable-vrt.config.mjs');
+  return (source, path) => {
+    try { return stripTypeScriptTypes(source); }
+    catch (error) { throw new Error(`could not compile ${path} without the typescript package (only erasable syntax is supported): ${(error as Error).message}`); }
+  };
+};
+
 export const loadConfig = async (path = findConfig()): Promise<ResolvedConfig> => {
   let importPath = path;
   let temporary: string | undefined;
   if (/\.m?ts$/.test(path)) {
+    const transpile = await loadTranspiler();
     temporary = `${path}.${process.pid}.${Date.now()}.mjs`;
-    const output = ts.transpileModule(readFileSync(path, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: path,
-      reportDiagnostics: true,
-    });
-    const errors = output.diagnostics?.filter((item) => item.category === ts.DiagnosticCategory.Error) ?? [];
-    if (errors.length) throw new Error(`could not compile ${path}: ${errors.map((item) => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('; ')}`);
-    writeFileSync(temporary, output.outputText);
+    writeFileSync(temporary, transpile(readFileSync(path, 'utf8'), path));
     importPath = temporary;
   }
   try {

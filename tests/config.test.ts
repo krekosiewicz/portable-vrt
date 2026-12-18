@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { baselineParts } from '../src/render.js';
-import { loadConfig, validateConfig } from '../src/config.js';
+import { loadConfig, loadTranspiler, validateConfig } from '../src/config.js';
 import type { PortableVrtConfig } from '../src/types.js';
 
 const valid = (): PortableVrtConfig => ({
@@ -40,6 +40,17 @@ test('loads TypeScript config without consumer compilation', async () => {
   await writeFile(path, `const port: number = 4173; export default { server: { command: 'x', port }, viewports: { desktop: { width: 1, height: 1 } }, states: [{ id: 'a/b', path: '/', ready: ['main'] }] };`);
   try { assert.equal((await loadConfig(path)).server.port, 4173); }
   finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('strips types with Node when the typescript package is missing', async () => {
+  const missing = Object.assign(new Error('Cannot find package typescript'), { code: 'ERR_MODULE_NOT_FOUND' });
+  const transpile = await loadTranspiler(() => Promise.reject(missing));
+  assert.equal(transpile('const port: number = 4173; export default port;', 'config.ts').replace(/\s+/g, ' ').trim(), 'const port = 4173; export default port;');
+  assert.throws(() => transpile('enum Mode { A } export default Mode;', 'config.ts'), /only erasable syntax/);
+});
+
+test('rethrows typescript load errors other than a missing package', async () => {
+  await assert.rejects(loadTranspiler(() => Promise.reject(new Error('broken install'))), /broken install/);
 });
 
 test('names nested baselines and viewport suffixes', () => {

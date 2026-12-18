@@ -24,6 +24,7 @@ const findPackage = (name: string, fromDir: string): { linkDir: string; packageD
 // package's real folder plus the node_modules folder holding the link Node follows
 // to reach it. pnpm keeps every package in its own store folder and links its
 // dependencies next to it, so mounting the package folders alone breaks resolution.
+// Peers are mounted when the consumer installed them (the optional `typescript`).
 export const dependencyMounts = (packageDir: string): string[] => {
   const mounts = new Set<string>();
   const visited = new Set<string>();
@@ -31,8 +32,8 @@ export const dependencyMounts = (packageDir: string): string[] => {
     if (visited.has(dir)) return;
     visited.add(dir);
     mounts.add(dir);
-    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> };
-    for (const name of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies })) {
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> };
+    for (const name of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies })) {
       const found = findPackage(name, dir);
       if (!found) continue;
       mounts.add(found.linkDir);

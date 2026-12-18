@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `typescript` is now an optional peer dependency instead of a pinned dependency, so a TypeScript project no longer installs a second TypeScript copy next to its own. The config loader uses the project's `typescript` when it is installed (any version from 5), and otherwise Node's built-in type stripping (Node.js 22.13+, erasable syntax only, so no `enum` or `namespace` in the config). The container gets the project's `typescript` mounted too. Tested with npm without `typescript` (the e2e test) and with pnpm and TypeScript 6.
 - On Linux the container runs as the host user (`--user <uid>:<gid>`, `HOME=/tmp`). Before, it ran as root, so every baseline and folder it wrote into the project was owned by root and could not be edited or deleted without sudo; Docker Desktop on macOS maps ownership back and hid it. The e2e test now checks the baseline's owner.
 - CI runs again: `E2E_WORKSPACE` moved from job-level `env` (where the `runner` context is not allowed, so GitHub rejected the workflow) to the e2e step.
 
