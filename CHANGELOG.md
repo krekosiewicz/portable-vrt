@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 - 2026-12-18
 
 - `typescript` is now an optional peer dependency instead of a pinned dependency, so a TypeScript project no longer installs a second TypeScript copy next to its own. The config loader uses the project's `typescript` when it is installed (any version from 5), and otherwise Node's built-in type stripping (Node.js 22.13+, erasable syntax only, so no `enum` or `namespace` in the config). The container gets the project's `typescript` mounted too. Tested with npm without `typescript` (the e2e test) and with pnpm and TypeScript 6.
-- On Linux the container runs as the host user (`--user <uid>:<gid>`, `HOME=/tmp`). Before, it ran as root, so every baseline and folder it wrote into the project was owned by root and could not be edited or deleted without sudo; Docker Desktop on macOS maps ownership back and hid it. The e2e test now checks the baseline's owner.
-- CI runs again: `E2E_WORKSPACE` moved from job-level `env` (where the `runner` context is not allowed, so GitHub rejected the workflow) to the e2e step.
 
 ## 0.1.4 - 2026-12-11
 
+- On Linux the container runs as the host user (`--user <uid>:<gid>`, `HOME=/tmp`). Before, it ran as root, so every baseline and folder it wrote into the project was owned by root and could not be edited or deleted without sudo; Docker Desktop on macOS maps ownership back and hid it. The e2e test now checks the baseline's owner.
+- CI runs again: `E2E_WORKSPACE` moved from job-level `env` (where the `runner` context is not allowed, so GitHub rejected the workflow) to the e2e step.
 - `verify`/`update` work under pnpm. The container now mounts every runtime dependency of the package plus the `node_modules` folders holding the links Node follows to them; before, only the package and `@playwright/test` were mounted, so in pnpm's store layout Playwright failed with `Cannot find module 'playwright/lib/program'`. npm's flat layout hid it.
 - The app-port check now *connects* instead of binding. On macOS a bind to `127.0.0.1` succeeds beside a listener on the IPv6 wildcard, so a stray server on `server.port` went unseen and was silently rendered instead of the configured one. Anything answering on `127.0.0.1` or `::1` now fails fast with the "port occupied" error.
 - `engines.node` is `>=22`, the oldest maintained LTS; nothing in the package needs 24 (the config loader transpiles with the `typescript` package, not Node type stripping). `doctor` and the README say 22+. CI runs on 22 and 24.
