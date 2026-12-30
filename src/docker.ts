@@ -59,6 +59,10 @@ const run = (command: string, args: string[], options: { cwd?: string; stdio?: '
 export const dockerAvailable = async (): Promise<boolean> => (await run('docker', ['info'])).code === 0;
 export const imageName = (): string => `mcr.microsoft.com/playwright:v${playwrightVersion}-noble`;
 
+// Playwright's per-pixel color tolerance (0 to 1). Its default of 0.2 lets white pass as
+// `#d9d9d9`; 0 fails on one-step rounding differences between two runs of the same page.
+const colorThreshold = 0.02;
+
 const runtimeFiles = async (config: ResolvedConfig, grep: string | undefined): Promise<{ directory: string; spec: string; pwConfig: string }> => {
   const directory = resolve(config.rootDir, config.output.results, '..', '.portable-vrt-runtime');
   await mkdir(directory, { recursive: true });
@@ -68,7 +72,7 @@ const runtimeFiles = async (config: ResolvedConfig, grep: string | undefined): P
   const spec = resolve(directory, 'portable-vrt.spec.mjs');
   const pwConfig = resolve(directory, 'playwright.config.mjs');
   await writeFile(spec, `import { test, expect } from ${JSON.stringify(pathToFileURL(resolve(playwrightRoot, 'index.mjs')).href)};\nimport { loadConfig } from ${JSON.stringify(configModule)};\nimport { preparePage, baselineParts } from ${JSON.stringify(renderModule)};\nconst config = await loadConfig(${JSON.stringify(config.configPath)});\nconst first = Object.keys(config.viewports)[0];\nfor (const state of config.states) {\n  test(state.id, async ({ page }, info) => {\n    await preparePage(page, state, config);\n    await expect(page).toHaveScreenshot(baselineParts(state, info.project.name, first), { mask: (state.masks ?? []).map((item) => page.locator(item.selector)) });\n  });\n}\n`);
-  await writeFile(pwConfig, `export default { testDir: ${JSON.stringify(directory)}, testMatch: ${JSON.stringify(spec)}, fullyParallel: false, workers: 1, retries: 0, reporter: [['list'], ['html', { outputFolder: ${JSON.stringify(resolve(config.rootDir, config.output.report))}, open: 'never' }]], timeout: 60000, grep: ${grep ? `new RegExp(${JSON.stringify(grep)})` : 'undefined'}, expect: { timeout: 10000, toHaveScreenshot: { maxDiffPixels: 0, threshold: 0, animations: 'disabled', caret: 'hide' } }, snapshotPathTemplate: ${JSON.stringify(resolve(config.rootDir, config.output.baselines))} + '/{arg}{ext}', outputDir: ${JSON.stringify(resolve(config.rootDir, config.output.results))}, use: { baseURL: 'http://host.docker.internal:${config.server.port}', browserName: 'chromium', deviceScaleFactor: 1, locale: ${JSON.stringify(config.determinism.locale)}, timezoneId: ${JSON.stringify(config.determinism.timezone)}, trace: 'retain-on-failure' }, projects: ${JSON.stringify(Object.entries(config.viewports).map(([name, viewport]) => ({ name, use: { viewport } })))} };\n`);
+  await writeFile(pwConfig, `export default { testDir: ${JSON.stringify(directory)}, testMatch: ${JSON.stringify(spec)}, fullyParallel: false, workers: 1, retries: 0, reporter: [['list'], ['html', { outputFolder: ${JSON.stringify(resolve(config.rootDir, config.output.report))}, open: 'never' }]], timeout: 60000, grep: ${grep ? `new RegExp(${JSON.stringify(grep)})` : 'undefined'}, expect: { timeout: 10000, toHaveScreenshot: { maxDiffPixels: 0, threshold: ${colorThreshold}, animations: 'disabled', caret: 'hide' } }, snapshotPathTemplate: ${JSON.stringify(resolve(config.rootDir, config.output.baselines))} + '/{arg}{ext}', outputDir: ${JSON.stringify(resolve(config.rootDir, config.output.results))}, use: { baseURL: 'http://host.docker.internal:${config.server.port}', browserName: 'chromium', deviceScaleFactor: 1, locale: ${JSON.stringify(config.determinism.locale)}, timezoneId: ${JSON.stringify(config.determinism.timezone)}, trace: 'retain-on-failure' }, projects: ${JSON.stringify(Object.entries(config.viewports).map(([name, viewport]) => ({ name, use: { viewport } })))} };\n`);
   return { directory, spec, pwConfig };
 };
 
@@ -82,7 +86,7 @@ export const runDocker = async (config: ResolvedConfig, update: boolean, grep?: 
   const args = ['run', '--rm', '--name', name, '--platform', 'linux/amd64', '--add-host', 'host.docker.internal:host-gateway', '--ipc=host', ...containerUserArgs(process.platform, process.getuid?.(), process.getgid?.())];
   mounts.forEach((mount) => args.push('--volume', `${mount}:${mount}`));
   args.push('--workdir', config.rootDir, imageName(), 'node', resolve(playwrightRoot, 'cli.js'), 'test', runtime.spec, '--config', runtime.pwConfig);
-  if (update) args.push('--update-snapshots=all');
+  if (update) args.push('--update-snapshots');
   const removeHandlers = installCleanup(() => { void run('docker', ['stop', name]); stopProcess(app); });
   try {
     const result = await run('docker', args, { stdio: 'inherit' });

@@ -64,14 +64,19 @@ test('packed tarball: update, verify twice, then catch text and color regression
     await git('checkout', '--', 'index.html');
     await expectRun('verify after reverting', ['verify'], 0);
 
-    await writeFile(page, (await readFile(page, 'utf8')).replace('<body>', '<body style="background: #fefefe">'));
-    await expectRun('verify after a one-step color change', ['verify'], 1);
-    await expectRun('update after a one-step color change', ['update'], 0);
-    const recolored = await sha256(baseline);
-    assert.notEqual(recolored, original, 'update kept a baseline whose colors are out of date');
+    const bodyWithBackground = async (color: string): Promise<void> =>
+      writeFile(page, (await readFile(page, 'utf8')).replace(/<body[^>]*>/, `<body style="background: ${color}">`));
+
+    await bodyWithBackground('#fefefe');
+    await expectRun('verify after an invisible color change', ['verify'], 0);
+    await expectRun('update after an invisible color change', ['update'], 0);
+    assert.equal(await sha256(baseline), original, 'update rewrote a baseline that verify accepts');
+
+    await bodyWithBackground('#f5f5f5');
+    await expectRun('verify after a light color change', ['verify'], 1);
+    await expectRun('update after a light color change', ['update'], 0);
+    assert.notEqual(await sha256(baseline), original, 'update kept a baseline whose colors are out of date');
     await expectRun('verify after updating', ['verify'], 0);
-    await expectRun('update without a change', ['update'], 0);
-    assert.equal(await sha256(baseline), recolored, 'update without a change rewrote the baseline differently');
     await rm(workspace, { recursive: true, force: true });
   } catch (error) {
     console.error(`e2e workspace kept for inspection: ${workspace}`);

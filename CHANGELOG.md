@@ -2,8 +2,7 @@
 
 ## 0.1.6 - 2026-12-30
 
-- `verify` now fails on any color change. It allowed zero different pixels but left Playwright's per-pixel color `threshold` at its default of 0.2, so a changed color could pass as equal, even white against `#d9d9d9`. The threshold is now 0. Playwright still skips pixels it takes for anti-aliasing.
-- `update` rewrites every baseline whose image differs, not only those that fail the comparison, so small differences no longer stay in the baselines.
+- `verify` now fails on visible color changes. It allowed zero different pixels but left Playwright's per-pixel color `threshold` at its default of 0.2, so a changed color could pass as equal, even white against `#d9d9d9`. The threshold is now 0.02: white against `#f5f5f5` fails, while differences too small to notice, such as one-step rounding between two runs, still pass. Playwright also skips pixels it takes for anti-aliasing.
 - **Expect a one-time rebaseline:** the first `verify` after upgrading can fail on color changes that earlier versions let through. Check the diffs, then run one full `update`.
 
 ## 0.1.5 - 2026-12-18
