@@ -73,6 +73,10 @@ Normal workflow: use `shot`, `probe`, and `pixel` while developing; run one full
 `update`; commit the changed LFS baselines once. Never use host previews as
 baselines.
 
+`verify` has no color tolerance: one pixel with a slightly different color fails
+the state. The only exception is pixels that Playwright takes for anti-aliasing,
+which it skips. `update` rewrites every baseline whose image differs.
+
 ## Commands
 
 ```sh
