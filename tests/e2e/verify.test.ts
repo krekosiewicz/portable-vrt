@@ -64,14 +64,29 @@ test('packed tarball: update, verify twice, then catch text and color regression
     await git('checkout', '--', 'index.html');
     await expectRun('verify after reverting', ['verify'], 0);
 
-    await writeFile(page, (await readFile(page, 'utf8')).replace('<body>', '<body style="background: #fefefe">'));
-    await expectRun('verify after a one-step color change', ['verify'], 1);
-    await expectRun('update after a one-step color change', ['update'], 0);
-    const recolored = await sha256(baseline);
-    assert.notEqual(recolored, original, 'update kept a baseline whose colors are out of date');
+    const addSquare = async (size: number): Promise<void> =>
+      writeFile(page, (await readFile(page, 'utf8')).replace('</body>', `<div style="position: fixed; top: 0; left: 0; width: ${size}px; height: ${size}px; background: black"></div></body>`));
+
+    await addSquare(3);
+    await expectRun('verify after 9 changed pixels', ['verify'], 0);
+    await git('checkout', '--', 'index.html');
+    await addSquare(4);
+    await expectRun('verify after 16 changed pixels', ['verify'], 1);
+    await git('checkout', '--', 'index.html');
+
+    const bodyWithBackground = async (color: string): Promise<void> =>
+      writeFile(page, (await readFile(page, 'utf8')).replace(/<body[^>]*>/, `<body style="background: ${color}">`));
+
+    await bodyWithBackground('#fefefe');
+    await expectRun('verify after an invisible color change', ['verify'], 0);
+    await expectRun('update after an invisible color change', ['update'], 0);
+    assert.equal(await sha256(baseline), original, 'update rewrote a baseline that verify accepts');
+
+    await bodyWithBackground('#f5f5f5');
+    await expectRun('verify after a light color change', ['verify'], 1);
+    await expectRun('update after a light color change', ['update'], 0);
+    assert.notEqual(await sha256(baseline), original, 'update kept a baseline whose colors are out of date');
     await expectRun('verify after updating', ['verify'], 0);
-    await expectRun('update without a change', ['update'], 0);
-    assert.equal(await sha256(baseline), recolored, 'update without a change rewrote the baseline differently');
     await rm(workspace, { recursive: true, force: true });
   } catch (error) {
     console.error(`e2e workspace kept for inspection: ${workspace}`);
