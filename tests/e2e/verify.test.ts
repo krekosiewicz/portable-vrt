@@ -64,6 +64,16 @@ test('packed tarball: update, verify twice, then catch text and color regression
     await git('checkout', '--', 'index.html');
     await expectRun('verify after reverting', ['verify'], 0);
 
+    const addSquare = async (size: number): Promise<void> =>
+      writeFile(page, (await readFile(page, 'utf8')).replace('</body>', `<div style="position: fixed; top: 0; left: 0; width: ${size}px; height: ${size}px; background: black"></div></body>`));
+
+    await addSquare(3);
+    await expectRun('verify after 9 changed pixels', ['verify'], 0);
+    await git('checkout', '--', 'index.html');
+    await addSquare(4);
+    await expectRun('verify after 16 changed pixels', ['verify'], 1);
+    await git('checkout', '--', 'index.html');
+
     const bodyWithBackground = async (color: string): Promise<void> =>
       writeFile(page, (await readFile(page, 'utf8')).replace(/<body[^>]*>/, `<body style="background: ${color}">`));
 

@@ -73,10 +73,14 @@ Normal workflow: use `shot`, `probe`, and `pixel` while developing; run one full
 `update`; commit the changed LFS baselines once. Never use host previews as
 baselines.
 
-`verify` fails when a single pixel changes color visibly. It ignores differences
-too small to notice (Playwright's `threshold` at 0.02, a tenth of its default),
-because rendering the same page twice can shift a few pixels by one color step. A
-change such as `#eeeeee` to `#f0f0f2` therefore passes; white to `#f5f5f5` fails.
+`verify` fails when more than 10 pixels change color visibly. It ignores smaller
+differences, because rendering the same page twice can shift a few pixels:
+
+- colors too close to tell apart (Playwright's `threshold` at 0.02, a tenth of its
+  default): `#eeeeee` to `#f0f0f2` passes, white to `#f5f5f5` fails;
+- up to 10 changed pixels per screenshot (`maxDiffPixels`), so a change as small as
+  a 3×3 dot passes.
+
 Playwright also skips pixels it takes for anti-aliasing. `update` rewrites only the
 baselines that `verify` would fail.
 
