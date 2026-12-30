@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `verify` now fails on any color change. It allowed zero different pixels but left Playwright's per-pixel color `threshold` at its default of 0.2, so a changed color could pass as equal, even white against `#d9d9d9`. The threshold is now 0. Playwright still skips pixels it takes for anti-aliasing.
+- `update` rewrites every baseline whose image differs, not only those that fail the comparison, so small differences no longer stay in the baselines.
+- **Expect a one-time rebaseline:** the first `verify` after upgrading can fail on color changes that earlier versions let through. Check the diffs, then run one full `update`.
+
 ## 0.1.5 - 2026-12-18
 
 - `typescript` is now an optional peer dependency instead of a pinned dependency, so a TypeScript project no longer installs a second TypeScript copy next to its own. The config loader uses the project's `typescript` when it is installed (any version from 5), and otherwise Node's built-in type stripping (Node.js 22.13+, erasable syntax only, so no `enum` or `namespace` in the config). The container gets the project's `typescript` mounted too. Tested with npm without `typescript` (the e2e test) and with pnpm and TypeScript 6.

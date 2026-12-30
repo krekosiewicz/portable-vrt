@@ -30,7 +30,7 @@ const expectRun = async (label: string, args: string[], expectedCode: number): P
   return result.output;
 };
 
-test('packed tarball: update, verify twice, then catch a regression', async () => {
+test('packed tarball: update, verify twice, then catch text and color regressions', async () => {
   await rm(workspace, { recursive: true, force: true });
   await mkdir(project, { recursive: true });
   const root = await realpath(project);
@@ -63,6 +63,15 @@ test('packed tarball: update, verify twice, then catch a regression', async () =
 
     await git('checkout', '--', 'index.html');
     await expectRun('verify after reverting', ['verify'], 0);
+
+    await writeFile(page, (await readFile(page, 'utf8')).replace('<body>', '<body style="background: #fefefe">'));
+    await expectRun('verify after a one-step color change', ['verify'], 1);
+    await expectRun('update after a one-step color change', ['update'], 0);
+    const recolored = await sha256(baseline);
+    assert.notEqual(recolored, original, 'update kept a baseline whose colors are out of date');
+    await expectRun('verify after updating', ['verify'], 0);
+    await expectRun('update without a change', ['update'], 0);
+    assert.equal(await sha256(baseline), recolored, 'update without a change rewrote the baseline differently');
     await rm(workspace, { recursive: true, force: true });
   } catch (error) {
     console.error(`e2e workspace kept for inspection: ${workspace}`);
