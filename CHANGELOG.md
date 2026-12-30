@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 - 2026-12-30
 
 - `verify` now fails on any color change. It allowed zero different pixels but left Playwright's per-pixel color `threshold` at its default of 0.2, so a changed color could pass as equal, even white against `#d9d9d9`. The threshold is now 0. Playwright still skips pixels it takes for anti-aliasing.
 - `update` rewrites every baseline whose image differs, not only those that fail the comparison, so small differences no longer stay in the baselines.
