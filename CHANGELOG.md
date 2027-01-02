@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 - 2027-01-02
 
 - New optional `comparison` config block: `threshold` (color tolerance per pixel, 0 to 1) and `maxDiffPixels` (different pixels accepted per screenshot) override the limits that `verify` and `update` use. The defaults stay 0.02 and 10, so existing configs behave as before. The README lists example color changes with their difference.
 
