@@ -73,16 +73,9 @@ Normal workflow: use `shot`, `probe`, and `pixel` while developing; run one full
 `update`; commit the changed LFS baselines once. Never use host previews as
 baselines.
 
-`verify` fails when more than 10 pixels change color visibly. It ignores smaller
-differences, because rendering the same page twice can shift a few pixels:
-
-- colors too close to tell apart (Playwright's `threshold` at 0.02, a tenth of its
-  default): `#eeeeee` to `#f0f0f2` passes, white to `#f5f5f5` fails;
-- up to 10 changed pixels per screenshot (`maxDiffPixels`), so a change as small as
-  a 3×3 dot passes.
-
-Playwright also skips pixels it takes for anti-aliasing. `update` rewrites only the
-baselines that `verify` would fail.
+By default, `verify` fails when more than 10 pixels change color visibly. It ignores
+smaller differences, because rendering the same page twice can shift a few pixels.
+See [Comparison tolerance](#comparison-tolerance) to change the limits.
 
 ## Commands
 
@@ -158,6 +151,36 @@ Every mask requires a reviewable reason:
 ```ts
 masks: [{ selector: '.third-party-map', reason: 'tiles vary by provider edge' }]
 ```
+
+## Comparison tolerance
+
+Both limits are optional and apply to every state, in `verify` and `update`:
+
+```ts
+comparison: {
+  threshold: 0.02,
+  maxDiffPixels: 10,
+}
+```
+
+`threshold` is how much a pixel's color may differ and still count as equal, from 0
+(exact) to 1. The default is a tenth of Playwright's own. A change fails when its
+difference is above the threshold:
+
+| Color change | Difference | At 0.02 | At 0.05 | At 0.2 |
+| --- | --- | --- | --- | --- |
+| `#eeeeee` to `#f0f0f2` | 0.009 | passes | passes | passes |
+| `#ffffff` to `#f5f5f5` | 0.038 | fails | passes | passes |
+| `#2563eb` to `#1d4ed8` | 0.068 | fails | fails | passes |
+| `#ffffff` to `#d9d9d9` | 0.144 | fails | fails | passes |
+
+`maxDiffPixels` is how many pixels per screenshot may differ by more than that. At
+the default of 10, a change as small as a 3×3 dot passes.
+
+Raise a limit only when unchanged pages fail. At `threshold: 0`, rounding differences
+between two runs of the same page can fail. Playwright also skips pixels it takes for
+anti-aliasing, whatever the limits. `update` rewrites only the baselines that `verify`
+would fail, so after lowering a limit, run one full `update`.
 
 ## Baselines and conflicts
 

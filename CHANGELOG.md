@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New optional `comparison` config block: `threshold` (color tolerance per pixel, 0 to 1) and `maxDiffPixels` (different pixels accepted per screenshot) override the limits that `verify` and `update` use. The defaults stay 0.02 and 10, so existing configs behave as before. The README lists example color changes with their difference.
+
 ## 0.1.6 - 2026-12-30
 
 - `verify` now fails on visible color changes. It allowed zero different pixels but left Playwright's per-pixel color `threshold` at its default of 0.2, so a changed color could pass as equal, even white against `#d9d9d9`. The threshold is now 0.02: white against `#f5f5f5` fails, while differences too small to notice, such as one-step rounding between two runs, still pass. Playwright also skips pixels it takes for anti-aliasing.

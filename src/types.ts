@@ -36,6 +36,13 @@ export type PortableVrtConfig = {
     reducedMotion?: 'reduce' | 'no-preference';
     randomSeed?: number;
   };
+  /** How different a screenshot may be from its baseline before `verify` fails. */
+  comparison?: {
+    /** Color difference a pixel may have and still count as equal, from 0 (exact) to 1. Default: 0.02. */
+    threshold?: number;
+    /** Number of different pixels accepted per screenshot. Default: 10. */
+    maxDiffPixels?: number;
+  };
   output?: {
     baselines?: string;
     previews?: string;
@@ -44,12 +51,13 @@ export type PortableVrtConfig = {
   };
 };
 
-export type ResolvedConfig = Omit<PortableVrtConfig, 'determinism' | 'output' | 'server'> & {
+export type ResolvedConfig = Omit<PortableVrtConfig, 'comparison' | 'determinism' | 'output' | 'server'> & {
   rootDir: string;
   configPath: string;
   server: Required<Pick<PortableVrtConfig['server'], 'command' | 'port' | 'startupTimeout'>> & {
     env: Record<string, string>;
   };
   determinism: Required<NonNullable<PortableVrtConfig['determinism']>>;
+  comparison: Required<NonNullable<PortableVrtConfig['comparison']>>;
   output: Required<NonNullable<PortableVrtConfig['output']>>;
 };
