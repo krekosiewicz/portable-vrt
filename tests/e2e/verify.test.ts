@@ -67,8 +67,15 @@ test('packed tarball: update, verify twice, then catch text and color regression
     const addSquare = async (size: number): Promise<void> =>
       writeFile(page, (await readFile(page, 'utf8')).replace('</body>', `<div style="position: fixed; top: 0; left: 0; width: ${size}px; height: ${size}px; background: black"></div></body>`));
 
+    const configFile = join(root, 'portable-vrt.config.ts');
+    const setComparison = async (comparison: string): Promise<void> =>
+      writeFile(configFile, (await readFile(configFile, 'utf8')).replace('defineConfig({', `defineConfig({ comparison: ${comparison},`));
+
     await addSquare(3);
     await expectRun('verify after 9 changed pixels', ['verify'], 0);
+    await setComparison('{ maxDiffPixels: 0 }');
+    await expectRun('verify after 9 changed pixels with maxDiffPixels 0', ['verify'], 1);
+    await git('checkout', '--', 'portable-vrt.config.ts');
     await git('checkout', '--', 'index.html');
     await addSquare(4);
     await expectRun('verify after 16 changed pixels', ['verify'], 1);
@@ -84,6 +91,11 @@ test('packed tarball: update, verify twice, then catch text and color regression
 
     await bodyWithBackground('#f5f5f5');
     await expectRun('verify after a light color change', ['verify'], 1);
+    await setComparison('{ threshold: 0.05 }');
+    await expectRun('verify after a light color change with threshold 0.05', ['verify'], 0);
+    await expectRun('update after a light color change with threshold 0.05', ['update'], 0);
+    assert.equal(await sha256(baseline), original, 'update ignored the configured threshold');
+    await git('checkout', '--', 'portable-vrt.config.ts');
     await expectRun('update after a light color change', ['update'], 0);
     assert.notEqual(await sha256(baseline), original, 'update kept a baseline whose colors are out of date');
     await expectRun('verify after updating', ['verify'], 0);

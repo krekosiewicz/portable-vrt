@@ -18,6 +18,7 @@ test('applies documented defaults', () => {
   assert.equal(config.server.startupTimeout, 30_000);
   assert.equal(config.determinism.randomSeed, 0xc0ffee);
   assert.equal(config.output.baselines, 'vrt/__screenshots__');
+  assert.deepEqual(config.comparison, { threshold: 0.02, maxDiffPixels: 10 });
 });
 
 test('rejects duplicate and unsafe state IDs', () => {
@@ -32,6 +33,22 @@ test('rejects unsafe outputs and unjustified masks', () => {
   assert.throws(() => validateConfig(config, '/project/config.ts'), /must stay inside/);
   const masked = valid(); masked.states[0]!.masks = [{ selector: '.clock', reason: '' }];
   assert.throws(() => validateConfig(masked, '/project/config.ts'), /needs a reason/);
+});
+
+test('overrides one comparison limit and keeps the other default', () => {
+  const comparisonOf = (comparison: NonNullable<PortableVrtConfig['comparison']>) => validateConfig({ ...valid(), comparison }, '/project/config.ts').comparison;
+  assert.deepEqual(comparisonOf({ threshold: 0.05 }), { threshold: 0.05, maxDiffPixels: 10 });
+  assert.deepEqual(comparisonOf({ maxDiffPixels: 0 }), { threshold: 0.02, maxDiffPixels: 0 });
+  assert.deepEqual(comparisonOf({ threshold: 0 }), { threshold: 0, maxDiffPixels: 10 });
+});
+
+test('rejects comparison limits outside their range', () => {
+  for (const threshold of [-0.1, 1.1, Number.NaN]) {
+    assert.throws(() => validateConfig({ ...valid(), comparison: { threshold } }, '/project/config.ts'), /comparison\.threshold must be/);
+  }
+  for (const maxDiffPixels of [-1, 1.5, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => validateConfig({ ...valid(), comparison: { maxDiffPixels } }, '/project/config.ts'), /comparison\.maxDiffPixels must be/);
+  }
 });
 
 test('loads TypeScript config without consumer compilation', async () => {

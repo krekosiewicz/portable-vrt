@@ -6,6 +6,13 @@ import type { PortableVrtConfig, ResolvedConfig } from './types.js';
 
 export const defineConfig = (config: PortableVrtConfig): PortableVrtConfig => config;
 
+// Playwright's own default of 0.2 lets white pass as `#d9d9d9`; 0 fails on one-step rounding
+// differences between two runs of the same page.
+const defaultThreshold = 0.02;
+// Chromium can draw the edge of the same icon in two slightly different ways, which changes a
+// few pixels by more than the color tolerance.
+const defaultMaxDiffPixels = 10;
+
 const safeRelative = (value: string, field: string): string => {
   if (isAbsolute(value) || relative('.', value).startsWith('..')) throw new Error(`${field} must stay inside the project: ${value}`);
   return value;
@@ -38,6 +45,12 @@ export const validateConfig = (config: PortableVrtConfig, configPath: string): R
   if (resolve(rootDir, output.baselines) === resolve(rootDir, output.previews)) throw new Error('preview and baseline paths must differ');
   const time = config.determinism?.time ?? '2026-01-01T12:00:00Z';
   if (Number.isNaN(Date.parse(time))) throw new Error(`determinism.time is invalid: ${time}`);
+  const comparison = {
+    threshold: config.comparison?.threshold ?? defaultThreshold,
+    maxDiffPixels: config.comparison?.maxDiffPixels ?? defaultMaxDiffPixels,
+  };
+  if (!Number.isFinite(comparison.threshold) || comparison.threshold < 0 || comparison.threshold > 1) throw new Error(`comparison.threshold must be a number from 0 to 1: ${comparison.threshold}`);
+  if (!Number.isInteger(comparison.maxDiffPixels) || comparison.maxDiffPixels < 0) throw new Error(`comparison.maxDiffPixels must be an integer of 0 or more: ${comparison.maxDiffPixels}`);
   return {
     ...config,
     configPath,
@@ -50,6 +63,7 @@ export const validateConfig = (config: PortableVrtConfig, configPath: string): R
       reducedMotion: config.determinism?.reducedMotion ?? 'reduce',
       randomSeed: config.determinism?.randomSeed ?? 0xc0ffee,
     },
+    comparison,
     output,
   };
 };
